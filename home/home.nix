@@ -1,6 +1,7 @@
 { config, pkgs, lib, hostType, ... }:
 
 let
+  antigravity-ide = import ../packages/antigravity-ide.nix { inherit pkgs; };
   claude-distro = import ../packages/claude-distrobox.nix { inherit pkgs; };
   facefusion = import ../packages/facefusion.nix { inherit pkgs; };
   krita-ai-diffusion = import ../packages/krita-ai-diffusion.nix { inherit pkgs; };
@@ -63,6 +64,7 @@ in
     proton-vpn
     qalculate-gtk
     libreoffice
+    antigravity-ide # VS Code fork; VS Code itself is in programs.vscode below.
     rstudioWrapper
     stability-matrix
   ] ++ lib.optionals (hostType == "desktop") [

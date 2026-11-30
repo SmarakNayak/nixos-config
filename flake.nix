@@ -4,6 +4,9 @@
   inputs = {
     # NixOS official package source, using the nixos-25.05 branch here
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Separate nixpkgs pin for antigravity-ide so it can be bumped independently
+    # (`nix flake update nixpkgs-antigravity`) without updating the whole system.
+    nixpkgs-antigravity.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Temporary Waybar master pin for Lua-aware Hyprland workspace IPC.
     # Remove this input and its overlays once nixpkgs ships Waybar >= 0.15.1.
     waybar = {
@@ -60,7 +63,16 @@
 
   };
 
-  outputs = { self, nixpkgs, waybar, agenix, hermes-agent, home-manager, nix-flatpak, claude-code, llm-agents, autolith, ghostty, comfyui-nix, stability-matrix-nix, ... }@inputs: {
+  outputs = { self, nixpkgs, nixpkgs-antigravity, waybar, agenix, hermes-agent, home-manager, nix-flatpak, claude-code, llm-agents, autolith, ghostty, comfyui-nix, stability-matrix-nix, ... }@inputs:
+    let
+      antigravityOverlay = final: _prev: {
+        antigravity-ide = (import nixpkgs-antigravity {
+          system = final.stdenv.hostPlatform.system;
+          config.allowUnfree = true;
+        }).antigravity-ide;
+      };
+    in
+    {
     nixosConfigurations= {
       louqe-pc = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit self; };
@@ -72,6 +84,7 @@
           home-manager.nixosModules.home-manager
           {
             nixpkgs.overlays = [
+              antigravityOverlay
               waybar.overlays.default
               claude-code.overlays.default
               ghostty.overlays.default
@@ -130,6 +143,7 @@
           home-manager.nixosModules.home-manager
           {
             nixpkgs.overlays = [
+              antigravityOverlay
               waybar.overlays.default
               claude-code.overlays.default
               ghostty.overlays.default

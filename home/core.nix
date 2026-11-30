@@ -35,6 +35,7 @@ in
     pi-sandbox
     llmAgentPackages.pi
     llmAgentPackages.gemini-cli
+    llmAgentPackages.antigravity-cli
     autolith.packages.${pkgs.stdenv.hostPlatform.system}.default
     speedtest-go
     procs
