@@ -16,7 +16,8 @@
 #                      (shell commands stay network-isolated inside agy's nested sbox)
 # --new-session        prevents terminal injection attacks (TIOCSTI), but breaks terminal resize (SIGWINCH)
 # Pass --secure to enable --new-session; omit for normal use with working resize
-# Pass --keyring to bind the D-Bus session socket if agy needs GNOME Keyring for OAuth
+# --bind $XDG_RUNTIME_DIR/bus  D-Bus session socket for GNOME Keyring OAuth token persistence
+# Pass --no-keyring to omit the D-Bus session socket (--keyring is accepted as a no-op)
 # --uid/--gid          preserves real uid/gid inside the user namespace (default would be root)
 # --proc/--dev         minimal proc and dev filesystems required for programs to run
 # --tmpfs /tmp         fresh tmp to avoid leaks from other processes
@@ -35,6 +36,7 @@
 pkgs.writeShellScriptBin "agy-sandbox" ''
   mkdir -p "$HOME/.gemini/antigravity-cli"
 
+  KEYRING=1
   EXTRA_ARGS=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -43,9 +45,11 @@ pkgs.writeShellScriptBin "agy-sandbox" ''
         shift
         ;;
       --keyring)
-        if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
-          EXTRA_ARGS+=(--bind "$XDG_RUNTIME_DIR/bus" "$XDG_RUNTIME_DIR/bus")
-        fi
+        KEYRING=1
+        shift
+        ;;
+      --no-keyring)
+        KEYRING=0
         shift
         ;;
       *)
@@ -54,8 +58,22 @@ pkgs.writeShellScriptBin "agy-sandbox" ''
     esac
   done
 
+  if [ "$KEYRING" = 1 ] && [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+    EXTRA_ARGS+=(--bind "$XDG_RUNTIME_DIR/bus" "$XDG_RUNTIME_DIR/bus")
+  fi
+
   if [ -n "''${SSH_AUTH_SOCK:-}" ]; then
     EXTRA_ARGS+=(--bind-try "$SSH_AUTH_SOCK" "$SSH_AUTH_SOCK")
+  fi
+
+  # Bind the whole /etc directory (rather than individual files) so atomically
+  # replaced files like /etc/resolv.conf stay live across Wi-Fi/VPN changes
+  # instead of pinning stale inodes. Inside NixOS buildFHSEnv (e.g. Antigravity
+  # IDE / VS Code), /etc is a tmpfs of symlinks into /.host-etc, so lift
+  # /.host-etc directly into /etc to avoid dangling references in the sandbox.
+  ETC_SRC=/etc
+  if [ -d /.host-etc ]; then
+    ETC_SRC=/.host-etc
   fi
 
   exec ${pkgs.bubblewrap}/bin/bwrap \
@@ -65,7 +83,7 @@ pkgs.writeShellScriptBin "agy-sandbox" ''
     --ro-bind /nix /nix \
     --symlink /run/current-system/sw/bin/sh /bin/sh \
     --symlink /run/current-system/sw/bin/env /usr/bin/env \
-    --ro-bind /etc /etc --tmpfs /etc/ssh \
+    --ro-bind "$ETC_SRC" /etc --tmpfs /etc/ssh \
     --ro-bind-try /run/current-system /run/current-system \
     --tmpfs "$HOME" \
     --bind "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/antigravity-cli" \

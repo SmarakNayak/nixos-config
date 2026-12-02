@@ -1,0 +1,14 @@
+[
+  {
+    "key": "ctrl+i",
+    "command": "workbench.action.tasks.runTask",
+    "args": "agy-at-cursor",
+    "when": "editorTextFocus && !editorHasSelection"
+  },
+  {
+    "key": "ctrl+i",
+    "command": "workbench.action.tasks.runTask",
+    "args": "agy-at-selection",
+    "when": "editorTextFocus && editorHasSelection"
+  }
+]

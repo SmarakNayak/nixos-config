@@ -138,6 +138,8 @@ in
   xdg.configFile."ghostty/hetzner-green.conf".source = ../dotfiles/ghostty/hetzner-green.conf;
   xdg.configFile."ghostty/hetzner-blue.conf".source = ../dotfiles/ghostty/hetzner-blue.conf;
   xdg.configFile."mako/config".source = ../dotfiles/mako/config;
+  xdg.configFile."Antigravity IDE/User/tasks.json".source = ../dotfiles/antigravity-ide/tasks.json;
+  xdg.configFile."Antigravity IDE/User/keybindings.json".source = ../dotfiles/antigravity-ide/keybindings.json;
 
   xdg.desktopEntries.google-chrome = {
     name = "Google Chrome";

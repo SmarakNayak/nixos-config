@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "agy-at-cursor",
+      "type": "process",
+      "command": "agy-sandbox",
+      "args": [
+        "-c",
+        "--dangerously-skip-permissions",
+        "-p",
+        "Edit ${relativeFile} around line ${lineNumber}. Instruction: ${input:agyPrompt}"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "agy-at-selection",
+      "type": "process",
+      "command": "agy-sandbox",
+      "args": [
+        "-c",
+        "--dangerously-skip-permissions",
+        "-p",
+        "Edit ${relativeFile} around line ${lineNumber}. Instruction: ${input:agyPrompt}\nSelected text:\n${selectedText}"
+      ],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "agyPrompt",
+      "type": "promptString",
+      "description": "Ask agy (at cursor)"
+    }
+  ]
+}

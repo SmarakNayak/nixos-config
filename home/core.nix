@@ -337,7 +337,12 @@ in
   };
 
   home.file.".claude/settings.json".source = ../dotfiles/claude/settings.json;
-  home.file.".gemini/antigravity-cli/settings.json".source = ../dotfiles/antigravity-cli/settings.json;
+  # agy overwrites this symlink with a regular file via atomic rename on startup/save;
+  # force = true avoids Home Manager failing on stale settings.json.backup files.
+  home.file.".gemini/antigravity-cli/settings.json" = {
+    source = ../dotfiles/antigravity-cli/settings.json;
+    force = true;
+  };
   home.file.".pi/agent/auth.json".text = builtins.toJSON {
     deepseek = {
       type = "api_key";
