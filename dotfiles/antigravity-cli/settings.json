@@ -1,0 +1,19 @@
+{
+  "colorScheme": "tokyo night",
+  "model": "Gemini 4 Neon (High)",
+  "statusLine": {
+    "type": "",
+    "command": "",
+    "enabled": true
+  },
+  "trustedWorkspaces": [
+    "/home/miltu/nixos-config",
+    "/home/miltu/Rainfall"
+  ],
+  "permissions": {
+    "allow": [
+      "read_file(/nix)",
+      "read_file(/run/current-system)"
+    ]
+  }
+}

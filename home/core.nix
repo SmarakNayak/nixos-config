@@ -6,6 +6,7 @@ let
   opencode-sandbox = import ../packages/opencode-sandbox.nix { inherit pkgs llmAgentPackages; };
   codex-sandbox = import ../packages/codex-sandbox.nix { inherit pkgs llmAgentPackages; };
   pi-sandbox = import ../packages/pi-sandbox.nix { inherit pkgs llmAgentPackages; };
+  agy-sandbox = import ../packages/agy-sandbox.nix { inherit pkgs llmAgentPackages; };
 in
 {
   imports = [
@@ -35,6 +36,7 @@ in
     pi-sandbox
     llmAgentPackages.pi
     llmAgentPackages.gemini-cli
+    agy-sandbox
     llmAgentPackages.antigravity-cli
     autolith.packages.${pkgs.stdenv.hostPlatform.system}.default
     speedtest-go
@@ -335,6 +337,7 @@ in
   };
 
   home.file.".claude/settings.json".source = ../dotfiles/claude/settings.json;
+  home.file.".gemini/antigravity-cli/settings.json".source = ../dotfiles/antigravity-cli/settings.json;
   home.file.".pi/agent/auth.json".text = builtins.toJSON {
     deepseek = {
       type = "api_key";
