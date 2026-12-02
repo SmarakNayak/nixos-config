@@ -87,6 +87,7 @@ pkgs.writeShellScriptBin "agy-sandbox" ''
     --ro-bind-try /run/current-system /run/current-system \
     --tmpfs "$HOME" \
     --bind "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/antigravity-cli" \
+    --ro-bind-try "$HOME/.gemini/GEMINI.md" "$HOME/.gemini/GEMINI.md" \
     --ro-bind-try "$HOME/.config/git/config" "$HOME/.config/git/config" \
     --ro-bind-try "$HOME/.config/git/ignore" "$HOME/.config/git/ignore" \
     --ro-bind-try "$HOME/.ssh/known_hosts" "$HOME/.ssh/known_hosts" \

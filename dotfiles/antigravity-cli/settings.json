@@ -13,7 +13,12 @@
   "permissions": {
     "allow": [
       "read_file(/nix)",
-      "read_file(/run/current-system)"
+      "read_file(/run/current-system)",
+      "command(git add)",
+      "command(git commit)",
+      "command(git push)",
+      "command(git pull)",
+      "command(git fetch)"
     ]
   }
 }

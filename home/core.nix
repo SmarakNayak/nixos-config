@@ -343,6 +343,7 @@ in
     source = ../dotfiles/antigravity-cli/settings.json;
     force = true;
   };
+  home.file.".gemini/GEMINI.md".source = ../dotfiles/antigravity-cli/GEMINI.md;
   home.file.".pi/agent/auth.json".text = builtins.toJSON {
     deepseek = {
       type = "api_key";
