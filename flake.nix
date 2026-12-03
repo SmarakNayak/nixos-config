@@ -13,6 +13,12 @@
       url = "github:Alexays/Waybar";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Temporary Atuin main pin for Google Antigravity CLI (agy) thread capture
+    # (atuinsh/atuin#4851). Remove once nixpkgs ships a release containing it.
+    atuin = {
+      url = "github:atuinsh/atuin";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     agenix = {
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -63,7 +69,7 @@
 
   };
 
-  outputs = { self, nixpkgs, nixpkgs-antigravity, waybar, agenix, hermes-agent, home-manager, nix-flatpak, claude-code, llm-agents, autolith, ghostty, comfyui-nix, stability-matrix-nix, ... }@inputs:
+  outputs = { self, nixpkgs, nixpkgs-antigravity, waybar, atuin, agenix, hermes-agent, home-manager, nix-flatpak, claude-code, llm-agents, autolith, ghostty, comfyui-nix, stability-matrix-nix, ... }@inputs:
     let
       antigravityOverlay = final: _prev: {
         antigravity-ide = (import nixpkgs-antigravity {
@@ -97,7 +103,7 @@
             home-manager.backupFileExtension = "backup";
             home-manager.sharedModules = [ agenix.homeManagerModules.default ];
             home-manager.extraSpecialArgs = {
-              inherit llm-agents autolith;
+              inherit llm-agents autolith atuin;
               hostType = "desktop";
             };
           }
@@ -123,7 +129,7 @@
             home-manager.users.miltu = import ./home/home-server.nix;
             home-manager.backupFileExtension = "backup";
             home-manager.sharedModules = [ agenix.homeManagerModules.default ];
-            home-manager.extraSpecialArgs = { inherit llm-agents autolith; };
+            home-manager.extraSpecialArgs = { inherit llm-agents autolith atuin; };
           }
         ];
       };
@@ -155,7 +161,7 @@
             home-manager.backupFileExtension = "backup";
             home-manager.sharedModules = [ agenix.homeManagerModules.default ];
             home-manager.extraSpecialArgs = {
-              inherit llm-agents autolith;
+              inherit llm-agents autolith atuin;
               hostType = "laptop";
             };
           }

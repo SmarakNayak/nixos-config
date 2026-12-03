@@ -1,4 +1,4 @@
-{ config, pkgs, llm-agents, autolith, ... }:
+{ config, pkgs, llm-agents, autolith, atuin, ... }:
 
 let
   llmAgentPackages = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
@@ -145,10 +145,24 @@ in
 
   programs.atuin = {
     enable = true;
+    package = atuin.packages.${pkgs.stdenv.hostPlatform.system}.default;
     enableBashIntegration = true;
     enableZshIntegration = true;
     enableFishIntegration = true;
     flags = [ "--disable-up-arrow" "--disable-ai" ];
+    forceOverwriteSettings = true;
+    daemon.enable = true;
+    settings = {
+      sync_address = "http://antec-pc:8888";
+      auto_sync = true;
+      sync_frequency = "5m";
+      update_check = false;
+      sync.records = true;
+      threads = {
+        capture = true;
+        capture_tools = true;
+      };
+    };
   };
 
   programs.zoxide = {
@@ -308,6 +322,41 @@ in
     path = "${config.home.homeDirectory}/.config/smarak-agent/smarak-agent-github-app.pem";
     mode = "600";
   };
+  age.secrets.atuin-password = {
+    file = ../secrets/atuin-password.age;
+    mode = "600";
+  };
+  age.secrets.atuin-key = {
+    file = ../secrets/atuin-key.age;
+    mode = "600";
+  };
+
+  # Log in to the self-hosted Atuin sync server on antec-pc automatically using
+  # the shared Agenix-encrypted password and E2E key, so every host syncs
+  # without manual `atuin register` or `atuin login`.
+  systemd.user.services.atuin-login = {
+    Unit = {
+      Description = "Log in to self-hosted Atuin sync server";
+      Requires = [ "agenix.service" ];
+      After = [ "agenix.service" "network-online.target" ];
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = pkgs.writeShellScript "atuin-login" ''
+        set -euo pipefail
+        export ATUIN_PASSWORD="$(${pkgs.coreutils}/bin/cat ${config.age.secrets.atuin-password.path})"
+        export ATUIN_ENCRYPTION_KEY="$(${pkgs.coreutils}/bin/cat ${config.age.secrets.atuin-key.path})"
+        out="$(${config.programs.atuin.package}/bin/atuin login -u miltu 2>&1)"
+        printf '%s\n' "$out"
+        if printf '%s\n' "$out" | ${pkgs.gnugrep}/bin/grep -q "Logged in!"; then
+          ${pkgs.systemd}/bin/systemctl --user try-restart atuin-daemon.service || true
+        fi
+      '';
+      Restart = "on-failure";
+      RestartSec = "30s";
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
   # symlink = false makes agenix write the decrypted key as a real file at
   # `path` instead of a symlink into $XDG_RUNTIME_DIR/agenix. The bubblewrap
   # sandboxes bind the config dir but not the runtime secrets dir, so a symlink
@@ -354,8 +403,19 @@ in
       key = "!cat ${config.age.secrets.pi-zai-api-key.path}";
     };
   };
+  home.file.".pi/agent/mcp.json".text = builtins.toJSON {
+    mcpServers.atuin = {
+      command = "${config.programs.atuin.package}/bin/atuin";
+      args = [ "mcp" ];
+    };
+  };
   xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
     "$schema" = "https://opencode.ai/config.json";
+    mcp.atuin = {
+      type = "local";
+      command = [ "${config.programs.atuin.package}/bin/atuin" "mcp" ];
+      enabled = true;
+    };
     provider.deepseek.options.apiKey = "{file:${config.age.secrets.deepseek-api-key.path}}";
     provider.zai.options.apiKey = "{file:${config.age.secrets.zai-api-key.path}}";
     provider.zai.models."glm-5.2" = {

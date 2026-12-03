@@ -11,6 +11,8 @@ in {
   "ssh-key-gitlab.age".publicKeys = [ master ];
   "ssh-key-hetzner.age".publicKeys = [ master ];
   "antec-admin-ssh-key.age".publicKeys = [ master ];
+  "atuin-password.age".publicKeys = [ master ];
+  "atuin-key.age".publicKeys = [ master ];
   "deepseek-api-key.age".publicKeys = [ master ];
   "zai-api-key.age".publicKeys = [ master ];
   "smarak-agent-github-app.age".publicKeys = [ master ];

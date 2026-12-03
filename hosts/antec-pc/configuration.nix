@@ -14,6 +14,7 @@
       ../../modules/syncthing.nix
       ../../modules/ssh.nix
       ./agent-vault.nix
+      ./atuin.nix
       ./hermes.nix
       ./deployer.nix
       ./urbit.nix
