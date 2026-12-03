@@ -67,9 +67,14 @@
       url = "github:SmarakNayak/stability-matrix-nix";
     };
 
+    janestreet-agent-skills = {
+      url = "github:janestreet/agent_skills";
+      flake = false;
+    };
+
   };
 
-  outputs = { self, nixpkgs, nixpkgs-antigravity, waybar, atuin, agenix, hermes-agent, home-manager, nix-flatpak, claude-code, llm-agents, autolith, ghostty, comfyui-nix, stability-matrix-nix, ... }@inputs:
+  outputs = { self, nixpkgs, nixpkgs-antigravity, waybar, atuin, agenix, hermes-agent, home-manager, nix-flatpak, claude-code, llm-agents, autolith, ghostty, comfyui-nix, stability-matrix-nix, janestreet-agent-skills, ... }@inputs:
     let
       antigravityOverlay = final: _prev: {
         antigravity-ide = (import nixpkgs-antigravity {
@@ -103,7 +108,7 @@
             home-manager.backupFileExtension = "backup";
             home-manager.sharedModules = [ agenix.homeManagerModules.default ];
             home-manager.extraSpecialArgs = {
-              inherit llm-agents autolith atuin;
+              inherit llm-agents autolith atuin janestreet-agent-skills;
               hostType = "desktop";
             };
           }
@@ -129,7 +134,7 @@
             home-manager.users.miltu = import ./home/home-server.nix;
             home-manager.backupFileExtension = "backup";
             home-manager.sharedModules = [ agenix.homeManagerModules.default ];
-            home-manager.extraSpecialArgs = { inherit llm-agents autolith atuin; };
+            home-manager.extraSpecialArgs = { inherit llm-agents autolith atuin janestreet-agent-skills; };
           }
         ];
       };
@@ -161,7 +166,7 @@
             home-manager.backupFileExtension = "backup";
             home-manager.sharedModules = [ agenix.homeManagerModules.default ];
             home-manager.extraSpecialArgs = {
-              inherit llm-agents autolith atuin;
+              inherit llm-agents autolith atuin janestreet-agent-skills;
               hostType = "laptop";
             };
           }

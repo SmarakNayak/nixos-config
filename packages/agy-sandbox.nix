@@ -28,6 +28,7 @@
 # --ro-bind /run/current-system  symlinks to /nix/store binaries (needed for PATH)
 # --tmpfs $HOME        blank home - hides ssh keys, dotfiles, shell history, credentials
 # --bind ~/.gemini/antigravity-cli  punch through agy state, logs, settings, and brain/artifacts
+# --ro-bind ~/.gemini/config        global agy skills, rules, and customizations
 # --ro-bind ~/.config/git/config    git needs user identity
 # --ro-bind ~/.config/git/ignore    global gitignore
 # --ro-bind ~/.ssh/known_hosts      host key verification for SSH git remotes
@@ -88,6 +89,7 @@ pkgs.writeShellScriptBin "agy-sandbox" ''
     --tmpfs "$HOME" \
     --bind "$HOME/.gemini/antigravity-cli" "$HOME/.gemini/antigravity-cli" \
     --ro-bind-try "$HOME/.gemini/GEMINI.md" "$HOME/.gemini/GEMINI.md" \
+    --ro-bind-try "$HOME/.gemini/config" "$HOME/.gemini/config" \
     --ro-bind-try "$HOME/.config/git/config" "$HOME/.config/git/config" \
     --ro-bind-try "$HOME/.config/git/ignore" "$HOME/.config/git/ignore" \
     --ro-bind-try "$HOME/.ssh/known_hosts" "$HOME/.ssh/known_hosts" \
