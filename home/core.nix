@@ -1,4 +1,4 @@
-{ config, pkgs, llm-agents, autolith, atuin, ... }:
+{ config, lib, pkgs, llm-agents, autolith, atuin, ... }:
 
 let
   llmAgentPackages = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
@@ -13,6 +13,7 @@ in
     ../scripts.nix
     ../packages/quick-ask.nix
     ../modules/yazi-open-with.nix
+    ../modules/rg-fzf.nix
     ../modules/agent-skills.nix
   ];
 
@@ -63,34 +64,43 @@ in
       ssh-antec-local = "ssh -t antec-pc-local fish -l";
       vm-run = "nix run ~/nixos-config#test-vm";
     };
-    initExtra = ''
-      export SHELL=${pkgs.bash}/bin/bash
+    initExtra = lib.mkMerge [
+      ''
+        export SHELL=${pkgs.bash}/bin/bash
 
-      bind '"\t":menu-complete'
-      bind '"\e[Z":menu-complete-backward'
-      bind 'set show-all-if-ambiguous on'
-      bind 'set menu-complete-display-prefix on'
+        bind '"\t":menu-complete'
+        bind '"\e[Z":menu-complete-backward'
+        bind 'set show-all-if-ambiguous on'
+        bind 'set menu-complete-display-prefix on'
 
-      function ? {
-        if command -v ollama >/dev/null 2>&1; then
-          ollama run qwen3:8b --think=false "$*"
-        else
-          echo "ollama is not installed in this profile" >&2
-          return 127
+        function ? {
+          if command -v ollama >/dev/null 2>&1; then
+            ollama run qwen3:8b --think=false "$*"
+          else
+            echo "ollama is not installed in this profile" >&2
+            return 127
+          fi
+        }
+
+        function ?? {
+          if [ -z "$CLAUDE_SHELL_SESSION" ]; then
+            export CLAUDE_SHELL_SESSION=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)
+            claude --print --verbose --output-format stream-json --include-partial-messages --session-id "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
+            echo
+          else
+            claude --print --verbose --output-format stream-json --include-partial-messages --resume "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
+            echo
+          fi
+        }
+      ''
+      (lib.mkAfter ''
+        if declare -F atuin-bind >/dev/null 2>&1; then
+          atuin-bind -m emacs      '\er' atuin-ai-resume-emacs
+          atuin-bind -m vi-insert  '\er' atuin-ai-resume-viins
+          atuin-bind -m vi-command '\er' atuin-ai-resume-vicmd
         fi
-      }
-
-      function ?? {
-        if [ -z "$CLAUDE_SHELL_SESSION" ]; then
-          export CLAUDE_SHELL_SESSION=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)
-          claude --print --verbose --output-format stream-json --include-partial-messages --session-id "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
-          echo
-        else
-          claude --print --verbose --output-format stream-json --include-partial-messages --resume "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
-          echo
-        fi
-      }
-    '';
+      '')
+    ];
   };
 
   programs.zsh = {
@@ -110,30 +120,39 @@ in
       size = 10000;
       path = "${config.xdg.dataHome}/zsh/history";
     };
-    initContent = ''
-      export SHELL=${pkgs.zsh}/bin/zsh
-      zstyle ':completion:*' menu select
+    initContent = lib.mkMerge [
+      ''
+        export SHELL=${pkgs.zsh}/bin/zsh
+        zstyle ':completion:*' menu select
 
-      function q {
-        if command -v ollama >/dev/null 2>&1; then
-          ollama run qwen3:8b --think=false "$*"
-        else
-          echo "ollama is not installed in this profile" >&2
-          return 127
-        fi
-      }
+        function q {
+          if command -v ollama >/dev/null 2>&1; then
+            ollama run qwen3:8b --think=false "$*"
+          else
+            echo "ollama is not installed in this profile" >&2
+            return 127
+          fi
+        }
 
-      function qq {
-        if [ -z "$CLAUDE_SHELL_SESSION" ]; then
-          export CLAUDE_SHELL_SESSION=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)
-          claude --print --verbose --output-format stream-json --include-partial-messages --session-id "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
-          echo
-        else
-          claude --print --verbose --output-format stream-json --include-partial-messages --resume "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
-          echo
+        function qq {
+          if [ -z "$CLAUDE_SHELL_SESSION" ]; then
+            export CLAUDE_SHELL_SESSION=$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)
+            claude --print --verbose --output-format stream-json --include-partial-messages --session-id "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
+            echo
+          else
+            claude --print --verbose --output-format stream-json --include-partial-messages --resume "$CLAUDE_SHELL_SESSION" "$@" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
+            echo
+          fi
+        }
+      ''
+      (lib.mkAfter ''
+        if [[ $options[zle] = on ]]; then
+          bindkey -M emacs '\er' atuin-ai-resume
+          bindkey -M viins '\er' atuin-ai-resume-viins
+          bindkey -M vicmd '\er' atuin-ai-resume-vicmd
         fi
-      }
-    '';
+      '')
+    ];
   };
 
   programs.fzf = {
@@ -162,6 +181,14 @@ in
       threads = {
         capture = true;
         capture_tools = true;
+        filter_mode = "directory";
+        resume = {
+          claude = "claude-sandbox --resume {id}";
+          codex = "codex-sandbox resume {id}";
+          opencode = "opencode-sandbox --session {id}";
+          pi = "pi-sandbox --session {id}";
+          antigravity = "agy-sandbox --conversation {id}";
+        };
       };
     };
   };
@@ -287,6 +314,15 @@ in
           claude --print --verbose --output-format stream-json --include-partial-messages --resume "$CLAUDE_SHELL_SESSION" "$argv" | jq --unbuffered -j 'select(.event.type == "content_block_delta") | if .event.delta.type == "text_delta" then .event.delta.text elif .event.delta.type == "input_json_delta" and .event.delta.partial_json == "" then "\n🔧 " elif .event.delta.type == "input_json_delta" then .event.delta.partial_json + if (.event.delta.partial_json | endswith("}")) then "\n" else "" end else "" end'
           echo
         end
+      end
+    '';
+    interactiveShellInit = lib.mkAfter ''
+      if string match -q '4.*' $version
+        bind alt-r _atuin_ai_resume
+        bind -M insert alt-r _atuin_ai_resume
+      else
+        bind \er _atuin_ai_resume
+        bind -M insert \er _atuin_ai_resume
       end
     '';
   };
