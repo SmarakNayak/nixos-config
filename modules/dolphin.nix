@@ -18,14 +18,18 @@
 { pkgs, lib, ... }:
 
 {
-  home.packages = with pkgs.kdePackages; [
-    dolphin
-    ark
-    ffmpegthumbs # Video thumbnails.
-    kdegraphics-thumbnailers # Extra document/graphics thumbnailers.
-    kimageformats # AVIF/HEIF/JXL and other KDE image format plugins.
-    qtimageformats # WebP and other Qt image format plugins.
-  ];
+  home.packages =
+    (with pkgs.kdePackages; [
+      dolphin
+      ark
+      ffmpegthumbs # Video thumbnails.
+      kdegraphics-thumbnailers # Extra document/graphics thumbnailers.
+      kimageformats # AVIF/HEIF/JXL and other KDE image format plugins.
+      qtimageformats # WebP and other Qt image format plugins.
+    ])
+    ++ [
+      pkgs.p7zip # Provides `7z` so Ark's cli7z plugin supports encrypted 7z archives.
+    ];
 
   home.sessionVariables.QT_PLUGIN_PATH =
     lib.makeSearchPath pkgs.kdePackages.qtbase.qtPluginPrefix [
