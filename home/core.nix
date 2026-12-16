@@ -2,9 +2,28 @@
 
 let
   llmAgentPackages = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+  mkSandbox = import ../packages/mk-sandbox.nix {
+    inherit pkgs lib;
+    nono = llmAgentPackages.nono;
+    sshSettings = config.programs.ssh.settings;
+  };
+  mkNonoSandbox = import ../packages/mk-nono-sandbox.nix {
+    inherit pkgs lib;
+    nono = llmAgentPackages.nono;
+  };
   claude-sandbox = import ../packages/claude-sandbox.nix { inherit pkgs; };
   opencode-sandbox = import ../packages/opencode-sandbox.nix { inherit pkgs llmAgentPackages; };
   codex-sandbox = import ../packages/codex-sandbox.nix { inherit pkgs llmAgentPackages; };
+  codex-sandbox-v2 = mkSandbox {
+    name = "codex-sandbox-v2";
+    stateDirs = [ ".codex" ];
+    command = [ "${llmAgentPackages.codex}/bin/codex" "--no-daemon" "--dangerously-bypass-approvals-and-sandbox" ];
+  };
+  codex-sandbox-nono = mkNonoSandbox {
+    name = "codex-sandbox-nono";
+    stateDirs = [ ".codex" ];
+    command = [ "${llmAgentPackages.codex}/bin/codex" "--no-daemon" "--dangerously-bypass-approvals-and-sandbox" ];
+  };
   pi-sandbox = import ../packages/pi-sandbox.nix { inherit pkgs llmAgentPackages; };
   agy-sandbox = import ../packages/agy-sandbox.nix { inherit pkgs llmAgentPackages; };
 in
@@ -34,7 +53,10 @@ in
     opencode-sandbox
     llmAgentPackages.opencode
     codex-sandbox
+    codex-sandbox-v2
+    codex-sandbox-nono
     llmAgentPackages.codex
+    llmAgentPackages.nono
     pi-sandbox
     llmAgentPackages.pi
     llmAgentPackages.gemini-cli
