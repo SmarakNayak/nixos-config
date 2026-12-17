@@ -35,14 +35,19 @@ def ask_user(prompt: str) -> str:
         check=False,
     )
     result = subprocess.run(
-        [WOFI_BIN, "--dmenu", "--lines", "2", "--prompt", prompt],
-        input="Deny\nAllow once\n",
+        [WOFI_BIN, "--dmenu", "--lines", "4", "--prompt", prompt],
+        input="Deny\nAllow once\nAllow for session\nDeny for session\n",
         text=True,
         capture_output=True,
         timeout=55,
     )
-    if result.returncode == 0 and result.stdout.strip() == "Allow once":
-        return "allow"
+    choices = {
+        "Allow once": "allow",
+        "Allow for session": "allow_session",
+        "Deny for session": "deny_session",
+    }
+    if result.returncode == 0:
+        return choices.get(result.stdout.strip(), "deny")
     return "deny"
 
 

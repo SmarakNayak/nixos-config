@@ -1,4 +1,4 @@
-{ pkgs, lib, nono, sshSettings ? { } }:
+{ pkgs, lib, nonoProfile, nono, sshSettings ? { } }:
 
 # Reusable Bubblewrap + per-session `nono proxy` sandbox builder.
 #
@@ -25,24 +25,10 @@
 #   3. Inside the sandbox, a local `socat` listens on 127.0.0.1:8080 -> /run/sandbox/proxy.sock,
 #      and standard HTTPS_PROXY / SSL_CERT_FILE env vars route traffic through it.
 #   4. Everything runs per-session and is cleaned up on exit (no background daemons).
-let
-  # Merge a list of native `nono` JSON profiles (e.g. base.json + gitlab.json):
-  # concatenates allow_domain lists and merges custom_credentials maps.
-  mergeProfiles = files:
-    let
-      nets = map (f: (builtins.fromJSON (builtins.readFile f)).network or { }) files;
-    in
-    {
-      network = (lib.foldl' lib.recursiveUpdate { } nets) // {
-        allow_domain = lib.unique (lib.concatLists (map (n: n.allow_domain or [ ]) nets));
-        custom_credentials = lib.foldl' (a: b: a // b) { } (map (n: n.custom_credentials or { }) nets);
-      };
-    };
-in
 {
   name,
   command,
-  nonoProfiles ? [ ../home/nono/base.json ../home/nono/gitlab.json ],
+  nonoProfiles ? nonoProfile.defaults,
   stateDirs ? [ ],
   stateFiles ? [ ],
   roBinds ? [ ],
@@ -50,9 +36,9 @@ in
   allowedSshHosts ? [ "hetzner-green" "hetzner-blue" ],
 }:
 let
-  merged = mergeProfiles nonoProfiles;
-  profileJson = pkgs.writeText "${name}-nono.json" (builtins.toJSON merged);
-  creds = merged.network.custom_credentials or { };
+  merged = nonoProfile.merge nonoProfiles;
+  profileJson = pkgs.writeText "${name}-nono.json" (builtins.toJSON merged.profile);
+  creds = merged.profile.network.custom_credentials or { };
 
   # Resolve allowed SSH host aliases directly from Home Manager's
   # `programs.ssh.settings` (defined in modules/ssh.nix) so IPs/users stay DRY.
@@ -82,7 +68,7 @@ let
 
     ${pkgs.socat}/bin/socat \
       TCP-LISTEN:8080,bind=127.0.0.1,fork,reuseaddr \
-      UNIX-CONNECT:/run/sandbox/proxy.sock &
+      UNIX-CONNECT:/run/sandbox/proxy.sock 2>>/tmp/socat.log &
     sleep 0.1
 
     exec ${lib.concatMapStringsSep " " lib.escapeShellArg command} "$@"
@@ -121,18 +107,17 @@ pkgs.writeShellScriptBin name ''
   TOKEN="$(${pkgs.openssl}/bin/openssl rand -hex 24)"
   sed "s|@APPROVAL_SOCK@|$WORK/approval.sock|g" ${profileJson} > "$WORK/profile.json"
 
-  # Activate each credential defined in the JSONs if its secret file is readable,
+  # Activate credentials whose host prerequisites are available,
   # and pass the matching phantom token env var into the sandbox.
   NONO_ARGS=(--listen 127.0.0.1 --port "$PORT" -p "$WORK/profile.json" --allow-http2)
   EXTRA_ARGS=()
   ACTIVE_CREDS=0
   ${lib.concatStringsSep "\n" (lib.mapAttrsToList (credName: def:
     let
-      secretPath = lib.removePrefix "file://" (def.credential_key or "");
       envVar = def.env_var or "";
       phantomFmt = def.phantom_format or "{}";
     in ''
-      if [ -r ${lib.escapeShellArg secretPath} ]; then
+      if ${merged.available credName}; then
         NONO_ARGS+=(--credential ${lib.escapeShellArg credName})
         ACTIVE_CREDS=1
         ${lib.optionalString (envVar != "") ''
@@ -165,10 +150,10 @@ pkgs.writeShellScriptBin name ''
   CA_BUNDLE="''${CA_BUNDLE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
 
   # 4. Bridge nono proxy + allowed SSH hosts into the sandbox via Unix sockets.
-  ${pkgs.socat}/bin/socat "UNIX-LISTEN:$WORK/proxy.sock,fork,reuseaddr,mode=600" "TCP:127.0.0.1:$PORT" &
+  ${pkgs.socat}/bin/socat "UNIX-LISTEN:$WORK/proxy.sock,fork,reuseaddr,mode=600" "TCP:127.0.0.1:$PORT" 2>>"$WORK/socat.log" &
   PIDS+=($!)
   ${lib.concatMapStringsSep "\n" (h: ''
-    ${pkgs.socat}/bin/socat "UNIX-LISTEN:$WORK/ssh-${h.alias}.sock,fork,reuseaddr,mode=600" "TCP:${h.target}" &
+    ${pkgs.socat}/bin/socat "UNIX-LISTEN:$WORK/ssh-${h.alias}.sock,fork,reuseaddr,mode=600" "TCP:${h.target}" 2>>"$WORK/socat.log" &
     PIDS+=($!)
     EXTRA_ARGS+=(--ro-bind "$WORK/ssh-${h.alias}.sock" "/run/sandbox/ssh-${h.alias}.sock")
   '') sshHosts}

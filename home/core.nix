@@ -1,14 +1,15 @@
-{ config, lib, pkgs, llm-agents, autolith, atuin, ... }:
+{ config, osConfig, lib, pkgs, llm-agents, autolith, atuin, ... }:
 
 let
   llmAgentPackages = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
+  nonoProfile = import ../packages/nono-profile.nix { inherit config osConfig pkgs lib; };
   mkSandbox = import ../packages/mk-sandbox.nix {
-    inherit pkgs lib;
+    inherit pkgs lib nonoProfile;
     nono = llmAgentPackages.nono;
     sshSettings = config.programs.ssh.settings;
   };
   mkNonoSandbox = import ../packages/mk-nono-sandbox.nix {
-    inherit pkgs lib;
+    inherit pkgs lib nonoProfile;
     nono = llmAgentPackages.nono;
   };
   claude-sandbox = import ../packages/claude-sandbox.nix { inherit pkgs; };

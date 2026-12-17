@@ -1,8 +1,7 @@
-{ config, lib, pkgs, ... }:
+{ config, pkgs, ... }:
 
 let
-  githubAppId = "3911988";
-  githubInstallationId = "136716951";
+  githubAppTokenMinter = import ../../packages/github-app-token-minter.nix { inherit pkgs; };
 
   # Git asks this helper for HTTPS credentials when generated commands clone,
   # fetch, or push. It returns the current short-lived installation token only
@@ -78,32 +77,6 @@ in
     script = ''
       set -eu
 
-      # JWT segments use URL-safe base64 without the normal trailing padding.
-      # This helper converts stdin into that representation.
-      b64url() {
-        ${pkgs.openssl}/bin/openssl base64 -A |
-          ${pkgs.coreutils}/bin/tr '+/' '-_' |
-          ${pkgs.coreutils}/bin/tr -d '='
-      }
-
-      # Prove ownership of the GitHub App by constructing a short-lived JWT:
-      #   header.payload.signature
-      #
-      # iat starts one minute in the past to tolerate minor clock skew. GitHub
-      # permits App JWTs to live for at most ten minutes, so this one lasts nine.
-      # iss identifies the GitHub App that owns the private signing key.
-      now="$(${pkgs.coreutils}/bin/date +%s)"
-      header="$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)"
-      payload="$(printf '{"iat":%s,"exp":%s,"iss":"%s"}' "$((now - 60))" "$((now + 540))" ${lib.escapeShellArg githubAppId} | b64url)"
-      unsigned_token="$header.$payload"
-
-      # Sign the encoded header and payload with the App private key decrypted
-      # by Agenix. The PEM remains on the host and is never copied to workspace.
-      signature="$(printf '%s' "$unsigned_token" |
-        ${pkgs.openssl}/bin/openssl dgst -sha256 -sign ${config.age.secrets.hermes-github-app-private-key.path} -binary |
-        b64url)"
-      jwt="$unsigned_token.$signature"
-
       # Materialize the command-container integration inside the existing
       # workspace mount. These files contain no long-lived credential:
       # - credential-helper supplies the refreshed token to HTTPS Git commands.
@@ -118,16 +91,7 @@ in
       ${pkgs.coreutils}/bin/install -m 0400 \
         ${githubGitConfig} /var/lib/hermes/workspace/.hermes-github/gitconfig
 
-      # Exchange the App JWT for an installation token scoped by the GitHub App
-      # installation's repository selection and permissions. GitHub returns a
-      # token with an approximately one-hour lifetime; jq extracts that token.
-      token="$(${pkgs.curl}/bin/curl --fail --silent --show-error \
-        --request POST \
-        --header "Accept: application/vnd.github+json" \
-        --header "Authorization: Bearer $jwt" \
-        --header "X-GitHub-Api-Version: 2026-03-10" \
-        "https://api.github.com/app/installations/${githubInstallationId}/access_tokens" |
-        ${pkgs.jq}/bin/jq --exit-status --raw-output .token)"
+      token="$(${githubAppTokenMinter} ${config.age.secrets.hermes-github-app-private-key.path})"
 
       # Replace the workspace token only after GitHub returned a valid token.
       # install writes the final file with read-only permissions for its owner.

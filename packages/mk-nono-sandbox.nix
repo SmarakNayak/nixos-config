@@ -1,9 +1,9 @@
-{ pkgs, lib, nono }:
+{ pkgs, lib, nonoProfile, nono }:
 
 # Native `nono run` sandbox builder (Option A — for side-by-side comparison
 # against Bubblewrap + `nono proxy` in mk-sandbox.nix).
 #
-# Reuses the exact same `home/nono/*.json` network/credential profiles, swapping
+# Reuses the exact same `home/nono/*.nix` network/credential profiles, swapping
 # the approval backend to `nono`'s built-in interactive terminal prompt and
 # using Landlock + namespaces (`ipc`, `uts`, `mounts`) instead of Bubblewrap.
 #
@@ -12,28 +12,19 @@
 #   - Subtractive Landlock + no PID namespace.
 #   - Uses `connect_port: [22]` (Landlock port filter) with `isolate.network: false`
 #     because nono 0.83.0 cannot combine `isolate.network: true` with `connect_port`.
-let
-  mergeProfiles = files:
-    let
-      nets = map (f: (builtins.fromJSON (builtins.readFile f)).network or { }) files;
-    in
-    {
-      allow_domain = lib.unique (lib.concatLists (map (n: n.allow_domain or [ ]) nets));
-      custom_credentials = lib.foldl' (a: b: a // b) { } (map (n: n.custom_credentials or { }) nets);
-    };
-in
 {
   name,
   command,
-  nonoProfiles ? [ ../home/nono/base.json ../home/nono/gitlab.json ],
+  nonoProfiles ? nonoProfile.defaults,
   stateDirs ? [ ],
   stateFiles ? [ ],
   roBinds ? [ ],
 }:
 let
-  net = mergeProfiles nonoProfiles;
+  merged = nonoProfile.merge nonoProfiles;
 
   profile = {
+    inherit (merged.profile) credential_capture;
     groups.exclude = [
       "system_read_linux_core"
       "system_write_linux"
@@ -79,7 +70,7 @@ let
         timeout_secs = 120;
       };
       approval_defaults.backend = "terminal";
-      inherit (net) allow_domain custom_credentials;
+      inherit (merged.profile.network) allow_domain custom_credentials;
     };
   };
 
@@ -92,13 +83,13 @@ pkgs.writeShellScriptBin name ''
   ${lib.concatMapStringsSep "\n" (f: ''touch "$HOME/${f}"'') stateFiles}
 
   NONO_ARGS=(--profile ${profileJson} --allow-http2)
-  ${lib.concatStringsSep "\n" (lib.mapAttrsToList (credName: def:
-    let secretPath = lib.removePrefix "file://" (def.credential_key or ""); in ''
-      if [ -r ${lib.escapeShellArg secretPath} ]; then
+  ${lib.concatStringsSep "\n" (lib.mapAttrsToList (credName: _:
+    ''
+      if ${merged.available credName}; then
         NONO_ARGS+=(--credential ${lib.escapeShellArg credName})
       fi
     ''
-  ) net.custom_credentials)}
+  ) merged.profile.network.custom_credentials)}
 
   exec ${nono}/bin/nono run "''${NONO_ARGS[@]}" \
     -- ${lib.concatMapStringsSep " " lib.escapeShellArg command} "$@"
