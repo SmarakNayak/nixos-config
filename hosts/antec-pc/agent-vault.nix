@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, agentSecrets, ... }:
 
 let
   version = "0.39.0";
@@ -39,6 +39,8 @@ let
 in
 
 {
+  imports = [ ../../modules/agent-secrets.nix ];
+
   users.groups.agent-vault = { };
 
   users.users.agent-vault = {
@@ -54,15 +56,53 @@ in
     "d /var/lib/hermes/workspace/.agent-vault 2750 agent-vault hermes - -"
   ];
 
-  # One env-format secret, kept out of the world-readable Nix store and fed to
-  # the units via EnvironmentFile. Holds AGENT_VAULT_MASTER_PASSWORD (the KEK
-  # that unwraps the data key), the AV_OWNER_* login, and upstream credentials
-  # referenced by environment name in agent-vault-policy.nix.
-  age.secrets.agent-vault = {
-    file = ../../secrets/agent-vault.env.age;
-    owner = "agent-vault";
-    group = "agent-vault";
-    mode = "0400";
+  age.secrets = {
+    agent-vault-master-password = {
+      file = ../../secrets/agent-vault-master-password.age;
+      mode = "0400";
+    };
+    agent-vault-owner-email = {
+      file = ../../secrets/agent-vault-owner-email.age;
+      mode = "0400";
+    };
+    agent-vault-owner-password = {
+      file = ../../secrets/agent-vault-owner-password.age;
+      mode = "0400";
+    };
+  };
+
+  # Compose systemd's root-only EnvironmentFile after agenix decrypts the inputs.
+  system.activationScripts.agent-vault-env = {
+    deps = [ "agenix" ];
+    text = ''
+      (
+        set -eu
+        umask 077
+        tmp=$(mktemp /run/agent-vault.env.XXXXXX)
+        trap 'rm -f "$tmp"' EXIT
+
+        write_var() {
+          local value
+          value=$(<"$2")
+          test -n "$value"
+          # Escape special characters in a double-quoted systemd value.
+          printf '%s="' "$1"
+          printf '%s' "$value" | ${pkgs.gnused}/bin/sed 's/["\\$`]/\\&/g'
+          printf '"\n'
+        }
+
+        {
+          write_var AGENT_VAULT_MASTER_PASSWORD ${config.age.secrets.agent-vault-master-password.path}
+          write_var AV_OWNER_EMAIL ${config.age.secrets.agent-vault-owner-email.path}
+          write_var AV_OWNER_PASSWORD ${config.age.secrets.agent-vault-owner-password.path}
+          ${lib.concatStringsSep "\n" (lib.mapAttrsToList (env: name:
+            "write_var ${env} ${config.age.secrets.${name}.path}"
+          ) agentSecrets)}
+        } > "$tmp"
+        chmod 0400 "$tmp"
+        mv -f "$tmp" /run/agent-vault.env
+      )
+    '';
   };
 
   systemd.services.agent-vault = {
@@ -71,7 +111,7 @@ in
     wantedBy = [ "multi-user.target" ];
 
     # Reload the vault when the secret changes.
-    restartTriggers = [ config.age.secrets.agent-vault.file ];
+    restartTriggers = [ config.age.secrets.agent-vault-master-password.file ];
 
     # DefaultDBPath is $HOME/.agent-vault/agent-vault.db; pin HOME so it lands in
     # the StateDirectory systemd creates and owns for the service user.
@@ -86,7 +126,7 @@ in
       Group = "agent-vault";
       StateDirectory = "agent-vault";
       WorkingDirectory = "/var/lib/agent-vault";
-      EnvironmentFile = config.age.secrets.agent-vault.path;
+      EnvironmentFile = "/run/agent-vault.env";
       # Listen on IPv4 interfaces for the local Hermes container and the web UI.
       # The interface-specific firewall rules below expose it on Wi-Fi and
       # Tailscale, but not on unrelated interfaces.
@@ -124,7 +164,7 @@ in
       Type = "oneshot";
       User = "agent-vault";
       Group = "agent-vault";
-      EnvironmentFile = config.age.secrets.agent-vault.path;
+      EnvironmentFile = "/run/agent-vault.env";
       ExecStart = pkgs.writeShellScript "agent-vault-bootstrap" ''
         set -eu
         url="http://127.0.0.1:14321"
@@ -166,7 +206,7 @@ in
   };
 
   # Reconcile the trusted configuration on every boot and whenever either the
-  # declaration or encrypted environment changes. Unlike owner registration,
+  # declaration or encrypted credentials change. Unlike owner registration,
   # this intentionally has no marker: later rebuilds must update the token and
   # policy already stored in Agent Vault's database.
   systemd.services.agent-vault-config = {
@@ -175,9 +215,10 @@ in
     requires = [ "agent-vault.service" ];
     wantedBy = [ "multi-user.target" ];
     restartTriggers = [
-      config.age.secrets.agent-vault.file
+      config.age.secrets.agent-vault-owner-email.file
+      config.age.secrets.agent-vault-owner-password.file
       policyFile
-    ];
+    ] ++ map (name: config.age.secrets.${name}.file) (builtins.attrValues agentSecrets);
 
     path = [ pkgs.curl pkgs.jq pkgs.coreutils ];
 
@@ -186,7 +227,7 @@ in
       RemainAfterExit = true;
       User = "agent-vault";
       Group = "agent-vault";
-      EnvironmentFile = config.age.secrets.agent-vault.path;
+      EnvironmentFile = "/run/agent-vault.env";
       ExecStart = pkgs.writeShellScript "agent-vault-config" ''
         set -eu
         agent_vault_url=http://127.0.0.1:14321

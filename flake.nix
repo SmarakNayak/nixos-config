@@ -92,6 +92,7 @@
           nix-flatpak.nixosModules.nix-flatpak
           ./modules/flatpak.nix
           agenix.nixosModules.default
+          ./modules/agenix.nix
           home-manager.nixosModules.home-manager
           {
             nixpkgs.overlays = [
@@ -106,7 +107,7 @@
             home-manager.useUserPackages = true;
             home-manager.users.miltu = import ./home/home.nix;
             home-manager.backupFileExtension = "backup";
-            home-manager.sharedModules = [ agenix.homeManagerModules.default ];
+            home-manager.sharedModules = [ agenix.homeManagerModules.default ./modules/agenix.nix ];
             home-manager.extraSpecialArgs = {
               inherit llm-agents autolith atuin janestreet-agent-skills;
               hostType = "desktop";
@@ -119,6 +120,7 @@
         modules = [
           ./hosts/antec-pc/configuration.nix
           agenix.nixosModules.default
+          ./modules/agenix.nix
           hermes-agent.nixosModules.default
           home-manager.nixosModules.home-manager
           {
@@ -133,7 +135,7 @@
             home-manager.useUserPackages = true;
             home-manager.users.miltu = import ./home/home-server.nix;
             home-manager.backupFileExtension = "backup";
-            home-manager.sharedModules = [ agenix.homeManagerModules.default ];
+            home-manager.sharedModules = [ agenix.homeManagerModules.default ./modules/agenix.nix ];
             home-manager.extraSpecialArgs = { inherit llm-agents autolith atuin janestreet-agent-skills; };
           }
         ];
@@ -151,6 +153,7 @@
           nix-flatpak.nixosModules.nix-flatpak
           ./modules/flatpak.nix
           agenix.nixosModules.default
+          ./modules/agenix.nix
           home-manager.nixosModules.home-manager
           {
             nixpkgs.overlays = [
@@ -164,7 +167,7 @@
             home-manager.useUserPackages = true;
             home-manager.users.miltu = import ./home/home.nix;
             home-manager.backupFileExtension = "backup";
-            home-manager.sharedModules = [ agenix.homeManagerModules.default ];
+            home-manager.sharedModules = [ agenix.homeManagerModules.default ./modules/agenix.nix ];
             home-manager.extraSpecialArgs = {
               inherit llm-agents autolith atuin janestreet-agent-skills;
               hostType = "laptop";

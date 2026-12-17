@@ -9,6 +9,7 @@
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
       ../../modules/btrfs.nix
+      ../../modules/agent-secrets.nix
       ./power-management.nix
       ../../modules/caches.nix
       ../../modules/localsend.nix
@@ -24,6 +25,7 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.systemd-boot.configurationLimit = 50;
   boot.loader.efi.canTouchEfiVariables = true;
+
   networking.hostName = "msi-laptop"; # Define your hostname.
   # These persistent-data directories are independent Btrfs subvolumes so
   # Snapper can snapshot them without also snapshotting the reproducible root.

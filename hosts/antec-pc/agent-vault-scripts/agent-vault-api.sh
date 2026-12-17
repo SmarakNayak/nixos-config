@@ -22,8 +22,8 @@ agent_vault_wait() {
 
 # Inputs:
 #   agent_vault_url   Management API base URL.
-#   AV_OWNER_EMAIL    Owner login email from the protected Agenix env file.
-#   AV_OWNER_PASSWORD Owner login password from the protected Agenix env file.
+#   AV_OWNER_EMAIL    Owner login email from the generated environment file.
+#   AV_OWNER_PASSWORD Owner login password from the generated environment file.
 # Output:
 #   session_token     Short-lived token returned by POST /v1/auth/login. It is
 #                     used only to authorize reconciliation API calls and is

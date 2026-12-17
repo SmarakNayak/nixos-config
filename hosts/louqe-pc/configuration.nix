@@ -9,6 +9,7 @@
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
       ../../modules/btrfs.nix
+      ../../modules/agent-secrets.nix
       ../../modules/niri.nix
       ../../modules/hyprland.nix
       ../../modules/ssh.nix

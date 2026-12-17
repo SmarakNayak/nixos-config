@@ -4,7 +4,7 @@
     "custom_credentials": {
       "gitlab-api": {
         "upstream": "https://gitlab.com",
-        "credential_key": "file:///run/agenix/agent-gitlab",
+        "credential_key": "file:///run/agenix/agent-gitlab-token",
         "env_var": "GITLAB_TOKEN",
         "phantom_format": "glpat-{}",
         "inject_header": "PRIVATE-TOKEN",

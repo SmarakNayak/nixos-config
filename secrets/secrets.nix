@@ -22,10 +22,10 @@ in {
   "deployer-telegram-chat-id.age".publicKeys = [ master ];
   "antec-pc-wifi.env.age".publicKeys = [ master ];
   "dalwel-walrum-1.key.age".publicKeys = [ master ];
-  # Env-format: AGENT_VAULT_MASTER_PASSWORD, AV_OWNER_EMAIL,
-  # AV_OWNER_PASSWORD, and upstream credentials referenced by environment name
-  # in hosts/antec-pc/agent-vault-policy.nix.
-  "agent-vault.env.age".publicKeys = [ master ];
+  "agent-vault-master-password.age".publicKeys = [ master ];
+  "agent-vault-owner-email.age".publicKeys = [ master ];
+  "agent-vault-owner-password.age".publicKeys = [ master ];
+  "agent-gitlab-token.age".publicKeys = [ master ];
   # Hermes mail/calendar OAuth (see hosts/antec-pc/hermes-mail.nix). Google only:
   # one shared client secret + a static refresh token per account. Microsoft's
   # token rotates (90-day per-token window) so it is NOT in Agenix — it lives in

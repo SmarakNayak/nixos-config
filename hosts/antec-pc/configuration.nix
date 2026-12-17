@@ -69,8 +69,6 @@
     ipv6.method = "auto";
   };
 
-  # System-level Agenix is separate from Home Manager's Agenix instance.
-  age.identityPaths = [ "/home/miltu/.config/age/master.key" ];
   age.secrets.antec-pc-wifi.file = ../../secrets/antec-pc-wifi.env.age;
   # Set your time zone.
   time.timeZone = "Australia/Sydney";

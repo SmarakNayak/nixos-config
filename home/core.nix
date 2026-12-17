@@ -375,7 +375,6 @@ in
     }];
   };
 
-  age.identityPaths = [ "${config.home.homeDirectory}/.config/age/master.key" ];
   age.secrets.smarak-agent-github-app = {
     file = ../secrets/smarak-agent-github-app.age;
     path = "${config.home.homeDirectory}/.config/smarak-agent/smarak-agent-github-app.pem";

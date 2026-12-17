@@ -11,16 +11,7 @@
       "backend": "wofi"
     },
     "allow_domain": [
-      "api.openai.com",
-      "chatgpt.com",
-      "auth.openai.com",
-      "api.anthropic.com",
-      "claude.ai",
-      "generativelanguage.googleapis.com",
-      "cloudcode-pa.googleapis.com",
-      "oauth2.googleapis.com",
-      "api.deepseek.com",
-      "api.z.ai"
+      "*"
     ]
   }
 }
