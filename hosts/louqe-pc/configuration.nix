@@ -10,6 +10,7 @@
       ./hardware-configuration.nix
       ../../modules/btrfs.nix
       ../../modules/agent-secrets.nix
+      ../../modules/agent-sandboxes.nix
       ../../modules/niri.nix
       ../../modules/hyprland.nix
       ../../modules/ssh.nix

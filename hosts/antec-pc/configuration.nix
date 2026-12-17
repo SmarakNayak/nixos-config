@@ -13,6 +13,7 @@
       ../../modules/tailscale-server.nix
       ../../modules/syncthing.nix
       ../../modules/ssh.nix
+      ../../modules/agent-sandboxes.nix
       ./agent-vault.nix
       ./atuin.nix
       ./hermes.nix
