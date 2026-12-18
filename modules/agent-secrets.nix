@@ -5,6 +5,7 @@ let
   agentSecrets = {
     GITLAB_TOKEN = "agent-gitlab-token";
     CLOUDFLARE_API_TOKEN = "agent-cloudflare-token";
+    POSTHOG_PERSONAL_API_KEY = "agent-posthog-token";
   };
 in
 {
