@@ -33,6 +33,7 @@ in
         approve = [
           { method = "POST"; path = "/repos/*/*/issues"; }
           { method = "POST"; path = "/repos/*/*/pulls"; }
+          { method = "POST"; path = "/repos/*/*/actions/workflows/*/dispatches"; }
         ];
       };
     };
