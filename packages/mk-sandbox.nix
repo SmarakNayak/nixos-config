@@ -1,17 +1,18 @@
-{ pkgs, lib, nonoProfile, nono, sshSettings ? { } }:
+{ pkgs, lib, nonoProfile, nono }:
 
 # Shared Bubblewrap sandbox builder for coding agents.
 #
 # Builds two variants from a single agent definition via `mkPair`:
 #   1. `<agent>-sandbox`       (withCreds = false): fast plain Bubblewrap with `--share-net`
 #                              and no injected API credentials.
-#   2. `<agent>-sandbox-creds` (withCreds = true):  Bubblewrap WITHOUT `--share-net`,
-#                              bridged over Unix sockets to a per-session `nono proxy`
-#                              for phantom-token credential injection & L7 wofi approvals.
+#   2. `<agent>-sandbox-creds` (withCreds = true):  same Bubblewrap layout + per-session
+#                              `nono proxy` for phantom-token credential injection & L7
+#                              `wofi` approvals. Real secrets stay on the host inside
+#                              `nono proxy`; only phantom tokens enter the sandbox.
 #
 # Common Bubblewrap layout:
-# --unshare-all        isolates pid, ipc, uts, mount, user, cgroup (and net when withCreds)
-# --share-net          enabled ONLY in plain `<agent>-sandbox`
+# --unshare-all        isolates pid, ipc, uts, mount, user, cgroup namespaces
+# --share-net          host networking (real credentials remain isolated in host nono proxy)
 # --die-with-parent    kill sandbox if the wrapper exits
 # (no --new-session)   it would break resize (SIGWINCH); TIOCSTI terminal injection is
 #                      blocked kernel-wide instead (dev.tty.legacy_tiocsti = 0, set in
@@ -36,33 +37,15 @@ let
     stateFiles ? [ ],
     roBinds ? [ ],
     extraBwrapArgs ? [ ],
-    extraFlagInit ? "",
-    extraFlagCases ? "",
-    extraPreBwrap ? "",
-    allowedSshHosts ? [ "hetzner-green" "hetzner-blue" ],
   }:
     let
       escapedCommand = lib.concatMapStringsSep " " lib.escapeShellArg command;
 
-      # Common startup: create persistent state paths, parse CLI flags, detect /.host-etc,
-      # and assemble per-agent Bubblewrap bind arguments.
       commonPreamble = ''
         set -euo pipefail
 
         ${lib.concatMapStringsSep "\n" (d: ''mkdir -p "$HOME/${d}"'') mkdirDirs}
         ${lib.concatMapStringsSep "\n" (f: ''touch "$HOME/${f}"'') stateFiles}
-
-        EXTRA_ARGS=()
-        ${extraFlagInit}
-        while [ "$#" -gt 0 ]; do
-          case "$1" in
-            ${extraFlagCases}
-            *)
-              break
-              ;;
-          esac
-        done
-        ${extraPreBwrap}
 
         # Bind the whole /etc directory so atomically replaced files like /etc/resolv.conf
         # stay live across Wi-Fi/VPN changes. Inside NixOS buildFHSEnv (VS Code / Antigravity
@@ -72,6 +55,7 @@ let
           ETC_SRC=/.host-etc
         fi
 
+        EXTRA_ARGS=()
         ${lib.concatMapStringsSep "\n" (d: ''EXTRA_ARGS+=(--bind "$HOME/${d}" "$HOME/${d}")'') stateDirs}
         ${lib.concatMapStringsSep "\n" (f: ''EXTRA_ARGS+=(--bind "$HOME/${f}" "$HOME/${f}")'') stateFiles}
         ${lib.concatMapStringsSep "\n" (p: ''EXTRA_ARGS+=(--ro-bind-try "$HOME/${p}" "$HOME/${p}")'') roBinds}
@@ -83,6 +67,7 @@ let
       '';
 
       commonBwrapFlags = lib.removeSuffix "\n" ''
+        --unshare-all --share-net --die-with-parent \
         --uid "$(id -u)" --gid "$(id -g)" \
         --proc /proc --dev /dev --tmpfs /tmp \
         --ro-bind /nix /nix \
@@ -97,70 +82,39 @@ let
         --bind "$PWD" "$PWD" --chdir "$PWD"
       '';
 
-      # --- Variant 1: Plain `<agent>-sandbox` (--share-net, no proxy) ---
+      # --- Variant 1: Plain `<agent>-sandbox` (no proxy) ---
       plainScript = ''
         ${commonPreamble}
 
         exec ${pkgs.bubblewrap}/bin/bwrap \
-          --unshare-all --share-net --die-with-parent \
           ${commonBwrapFlags} \
           "''${EXTRA_ARGS[@]}" \
           -- ${escapedCommand} "$@"
       '';
 
-      # --- Variant 2: `<agent>-sandbox-creds` (no --share-net, nono proxy + UDS) ---
+      # --- Variant 2: `<agent>-sandbox-creds` (per-session nono proxy) ---
       merged = nonoProfile.merge nonoProfiles;
       profileJson = pkgs.writeText "${name}-nono.json" (builtins.toJSON merged.profile);
       creds = merged.profile.network.custom_credentials or { };
 
-      # Resolve allowed SSH host aliases directly from Home Manager's
-      # `programs.ssh.settings` (defined in modules/ssh.nix) so IPs/users stay DRY.
-      sshHosts = map (alias:
-        let h = sshSettings.${alias}.data; in {
-          inherit alias;
-          hostname = h.Hostname;
-          user = h.User;
-          target = "${h.Hostname}:${toString (h.Port or 22)}";
-        }
-      ) (lib.filter (alias: sshSettings ? ${alias}) allowedSshHosts);
-
-      # SSH config copied into sandbox $HOME/.ssh/config (mode 0600, user-owned)
-      # so OpenSSH routes ONLY the listed dev hosts through their Unix sockets.
-      sshConfig = pkgs.writeText "${name}-ssh-config" (
-        lib.concatMapStringsSep "\n" (h: ''
-          Host ${h.alias} ${h.hostname}
-            User ${h.user}
-            ProxyCommand ${pkgs.socat}/bin/socat - UNIX-CONNECT:/run/sandbox/ssh-${h.alias}.sock
-        '') sshHosts
-      );
-
-      sandboxInit = pkgs.writeShellScript "${name}-init" ''
-        install -d -m 700 "$HOME/.ssh"
-        install -m 600 ${sshConfig} "$HOME/.ssh/config"
-
-        ${pkgs.socat}/bin/socat \
-          TCP-LISTEN:8080,bind=127.0.0.1,fork,reuseaddr \
-          UNIX-CONNECT:/run/sandbox/proxy.sock 2>>/tmp/socat.log &
-        sleep 0.1
-
-        exec ${escapedCommand} "$@"
-      '';
-
       credsScript = ''
         ${commonPreamble}
 
-        # Per-session directory for sockets and nono runtime files; cleaned up on exit.
+        # Per-session directory for approval socket and nono state; cleaned up on exit.
         WORK="$(mktemp -d "''${XDG_RUNTIME_DIR:-/tmp}/${name}.XXXXXX")"
         chmod 700 "$WORK"
         PIDS=()
         cleanup() {
-          for p in "''${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+          for p in "''${PIDS[@]}"; do
+            kill -- -"$p" 2>/dev/null || kill "$p" 2>/dev/null || true
+          done
           rm -rf "$WORK"
         }
-        trap cleanup EXIT INT TERM
+        trap cleanup EXIT
 
-        # 1. Start local wofi approval webhook.
-        ${pkgs.python3}/bin/python3 ${./nono-approval-hook.py} \
+        # 1. Start local wofi approval webhook (in its own session so terminal Ctrl-C
+        #    inside the agent TUI doesn't kill background helpers).
+        ${pkgs.util-linux}/bin/setsid ${pkgs.python3}/bin/python3 ${./nono-approval-hook.py} \
           "$WORK/approval.sock" "${pkgs.wofi}/bin/wofi" "${pkgs.libnotify}/bin/notify-send" &
         PIDS+=($!)
 
@@ -191,7 +145,7 @@ let
 
         # 3. Start standalone nono proxy and wait until its port (and CA bundle) are ready.
         NONO_PROXY_PASS="$TOKEN" XDG_STATE_HOME="$WORK/state" \
-          ${nono}/bin/nono proxy "''${NONO_ARGS[@]}" > "$WORK/proxy.log" 2>&1 &
+          ${pkgs.util-linux}/bin/setsid ${nono}/bin/nono proxy "''${NONO_ARGS[@]}" > "$WORK/proxy.log" 2>&1 &
         PIDS+=($!)
 
         CA_BUNDLE=""
@@ -210,21 +164,11 @@ let
         fi
         CA_BUNDLE="''${CA_BUNDLE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
 
-        # 4. Bridge nono proxy + allowed SSH hosts into the sandbox via Unix sockets.
-        ${pkgs.socat}/bin/socat "UNIX-LISTEN:$WORK/proxy.sock,fork,reuseaddr,mode=600" "TCP:127.0.0.1:$PORT" 2>>"$WORK/socat.log" &
-        PIDS+=($!)
-        ${lib.concatMapStringsSep "\n" (h: ''
-          ${pkgs.socat}/bin/socat "UNIX-LISTEN:$WORK/ssh-${h.alias}.sock,fork,reuseaddr,mode=600" "TCP:${h.target}" 2>>"$WORK/socat.log" &
-          PIDS+=($!)
-          EXTRA_ARGS+=(--ro-bind "$WORK/ssh-${h.alias}.sock" "/run/sandbox/ssh-${h.alias}.sock")
-        '') sshHosts}
-        sleep 0.1
+        PROXY_URL="http://nono:$TOKEN@127.0.0.1:$PORT"
 
-        PROXY_URL="http://nono:$TOKEN@127.0.0.1:8080"
-
-        # 5. Run the sandboxed agent without --share-net.
+        # 4. Run the sandboxed agent pointed at nono proxy on loopback.
         ${pkgs.bubblewrap}/bin/bwrap \
-          --unshare-all --die-with-parent \
+          ${commonBwrapFlags} \
           --setenv HTTP_PROXY "$PROXY_URL" \
           --setenv HTTPS_PROXY "$PROXY_URL" \
           --setenv http_proxy "$PROXY_URL" \
@@ -237,11 +181,9 @@ let
           --setenv NODE_EXTRA_CA_CERTS /run/sandbox/ca.pem \
           --setenv REQUESTS_CA_BUNDLE /run/sandbox/ca.pem \
           --setenv GRPC_DEFAULT_SSL_ROOTS_FILE_PATH /run/sandbox/ca.pem \
-          ${commonBwrapFlags} \
-          --ro-bind "$WORK/proxy.sock" /run/sandbox/proxy.sock \
           --ro-bind "$CA_BUNDLE" /run/sandbox/ca.pem \
           "''${EXTRA_ARGS[@]}" \
-          -- ${sandboxInit} "$@"
+          -- ${escapedCommand} "$@"
       '';
     in
     pkgs.writeShellScriptBin name (if withCreds then credsScript else plainScript);

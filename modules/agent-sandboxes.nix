@@ -14,7 +14,6 @@
       mkSandbox = import ../packages/mk-sandbox.nix {
         inherit pkgs lib nonoProfile;
         nono = llmAgentPackages.nono;
-        sshSettings = config.programs.ssh.settings;
       };
       sandboxes = [
         (import ../packages/claude-sandbox.nix { inherit pkgs mkSandbox; })
