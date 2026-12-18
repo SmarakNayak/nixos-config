@@ -5,6 +5,7 @@
     (import ../home/nono/base.nix)
     (import ../home/nono/gitlab.nix { inherit osConfig; })
     (import ../home/nono/github.nix { inherit config pkgs; })
+    (import ../home/nono/cloudflare.nix { inherit osConfig; })
   ];
 
   merge = profiles:

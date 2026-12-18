@@ -4,6 +4,7 @@ let
   # Environment variable -> agent-prefixed agenix name.
   agentSecrets = {
     GITLAB_TOKEN = "agent-gitlab-token";
+    CLOUDFLARE_API_TOKEN = "agent-cloudflare-token";
   };
 in
 {

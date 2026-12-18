@@ -26,6 +26,7 @@ in {
   "agent-vault-owner-email.age".publicKeys = [ master ];
   "agent-vault-owner-password.age".publicKeys = [ master ];
   "agent-gitlab-token.age".publicKeys = [ master ];
+  "agent-cloudflare-token.age".publicKeys = [ master ];
   # Hermes mail/calendar OAuth (see hosts/antec-pc/hermes-mail.nix). Google only:
   # one shared client secret + a static refresh token per account. Microsoft's
   # token rotates (90-day per-token window) so it is NOT in Agenix — it lives in
