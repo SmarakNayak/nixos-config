@@ -344,11 +344,6 @@ in
     }];
   };
 
-  age.secrets.smarak-agent-github-app = {
-    file = ../secrets/smarak-agent-github-app.age;
-    path = "${config.home.homeDirectory}/.config/smarak-agent/smarak-agent-github-app.pem";
-    mode = "600";
-  };
   age.secrets.atuin-password = {
     file = ../secrets/atuin-password.age;
     mode = "600";

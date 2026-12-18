@@ -1,8 +1,8 @@
-{ config, pkgs }:
+{ osConfig, pkgs }:
 
 let
   githubAppTokenMinter = import ../../packages/github-app-token-minter.nix { inherit pkgs; };
-  githubKey = config.age.secrets.smarak-agent-github-app.path;
+  githubKey = osConfig.age.secrets.smarak-agent-github-app.path;
 in
 {
   requiredFiles.github-api = githubKey;

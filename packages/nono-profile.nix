@@ -1,12 +1,13 @@
-{ config, osConfig, pkgs, lib }:
+{ osConfig, pkgs, lib }:
 
 {
   defaults = [
     (import ../home/nono/base.nix)
     (import ../home/nono/gitlab.nix { inherit osConfig; })
-    (import ../home/nono/github.nix { inherit config pkgs; })
+    (import ../home/nono/github.nix { inherit osConfig pkgs; })
     (import ../home/nono/cloudflare.nix { inherit osConfig; })
     (import ../home/nono/posthog.nix { inherit osConfig; })
+    (import ../home/nono/google-analytics.nix { inherit osConfig pkgs; })
   ];
 
   merge = profiles:

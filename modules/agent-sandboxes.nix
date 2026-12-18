@@ -7,10 +7,10 @@
   # terminal injection has to stay disabled kernel-wide.
   boot.kernel.sysctl."dev.tty.legacy_tiocsti" = 0;
 
-  home-manager.users.miltu = { config, osConfig, lib, pkgs, llm-agents, ... }:
+  home-manager.users.miltu = { osConfig, lib, pkgs, llm-agents, ... }:
     let
       llmAgentPackages = llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-      nonoProfile = import ../packages/nono-profile.nix { inherit config osConfig pkgs lib; };
+      nonoProfile = import ../packages/nono-profile.nix { inherit osConfig pkgs lib; };
       mkSandbox = import ../packages/mk-sandbox.nix {
         inherit pkgs lib nonoProfile;
         nono = llmAgentPackages.nono;
